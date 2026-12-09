@@ -109,7 +109,8 @@ function breatheFire(){
 
 const loader=new GLTFLoader();
 loader.load('https://vinish-models.pages.dev/dragons/fire-dragon.glb',gltf=>{
-  dragon=gltf.scene;\n  animationClips=gltf.animations||[];
+  dragon=gltf.scene;
+  animationClips=gltf.animations||[];
   dragon.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false;if(o.material){o.material.envMapIntensity=1.15}}});
   const box=new THREE.Box3().setFromObject(dragon);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
   const scale=4.9/Math.max(size.x,size.y,size.z);dragon.scale.setScalar(scale);dragon.position.sub(center.multiplyScalar(scale));dragon.position.y+=1.05;
