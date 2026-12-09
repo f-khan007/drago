@@ -43,11 +43,23 @@ function bone(parent,a,b,r1,r2,material,radial=10){const start=new THREE.Vector3
 function tube(parent,points,r,material,segments=28){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,r,8,false),material);mesh.castShadow=true;parent.add(mesh);return mesh}
 function plate(parent,x,y,z,sx,sy,sz,material=scaleMat){return ell(parent,[x,y,z],[sx,sy,sz],material,[0,0,0])}
 function addSpines(parent,points,size){points.forEach((p,i)=>{const h=size*(1-i/points.length*.45);bone(parent,[p[0],p[1],p[2]],[p[0],p[1]+h,p[2]-.04],h*.42,.003,hornMat,7)})}
+function loftZ(parent,stations,material,radial=40){
+ const centers=stations.map(s=>new THREE.Vector3(s[0],s[1],0));
+ const curve=new THREE.CatmullRomCurve3(centers,false,'catmullrom',.35);
+ const rings=stations.length*8,verts=[],uv=[],indices=[];
+ for(let j=0;j<=rings;j++){
+  const u=j/rings,point=curve.getPoint(u),scaled=u*(stations.length-1),idx=Math.min(stations.length-2,Math.floor(scaled)),f=scaled-idx;
+  const a=stations[idx],b=stations[idx+1],rx=THREE.MathUtils.lerp(a[2],b[2],f),ry=THREE.MathUtils.lerp(a[3],b[3],f);
+  for(let k=0;k<=radial;k++){const v=k/radial*Math.PI*2;verts.push(Math.cos(v)*rx,point.y+Math.sin(v)*ry,point.x);uv.push(k/radial,u)}
+ }
+ for(let j=0;j<rings;j++)for(let k=0;k<radial;k++){const a=j*(radial+1)+k,b=a+radial+1;indices.push(a,b,a+1,b,b+1,a+1)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
+ const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
 
-// Torso, breast, shoulders and muscular haunches.
+// Torso, breast, shoulders and muscular haunches: one continuous sculpted volume.
 const torso=new THREE.Group();dragonRoot.add(torso);
-ell(torso,[0,1.9,0],[.88,.73,1.32],hide,[.08,0,0]);
-ell(torso,[0,1.86,.1],[.73,.59,1.12],scaleMat);
+loftZ(torso,[[-1.38,1.88,.12,.16],[-1.08,1.88,.43,.42],[-.68,1.91,.72,.61],[-.18,1.94,.88,.72],[.3,1.94,.82,.68],[.72,1.91,.65,.56],[1.08,1.87,.43,.42],[1.34,1.83,.12,.16]],scaleMat,48);
 ell(torso,[0,1.47,.47],[.55,.48,.84],bellyMat,[.18,0,0]);
 for(let i=0;i<8;i++){const z=-.12+i*.17;const width=.49*Math.sqrt(Math.max(.2,1-Math.pow((z-.48)/.9,2)));const p=ell(torso,[0,1.25+i*.065,z],[width,.075,.115],bellyMat);p.rotation.x=-.12}
 for(let side of [-1,1]){
@@ -65,25 +77,39 @@ let neckParent=torso;
 const neckBase=new THREE.Group();neckBase.position.set(0,2.22,.58);neckParent.add(neckBase);neckParent=neckBase;
 for(let i=0;i<5;i++){
   const joint=new THREE.Group();joint.position.set(0,i===0?0:.31,.13);neckParent.add(joint);neckJoints.push(joint);
-  ell(joint,[0,.19,.08],[.39,.46,.42],scaleMat,[.15,0,0]);
-  ell(joint,[0,.14,.29],[.29,.39,.16],bellyMat,[.1,0,0]);
-  for(let k=0;k<3;k++)ell(joint,[0,-.02+k*.15,.415],[.25-k*.018,.045,.035],bellyMat);
-  for(let side of [-1,1])for(let k=0;k<3;k++)ell(joint,[side*(.29-k*.025),.1+k*.14,.12],[.09,.08,.12],scaleLight);
+  const neckCore=new THREE.Mesh(new THREE.CylinderGeometry(.29,.39,.52,32,5),scaleMat);
+  neckCore.position.set(0,.19,.08);neckCore.rotation.x=-.08;neckCore.castShadow=true;neckCore.receiveShadow=true;joint.add(neckCore);
+  ell(joint,[0,.18,.31],[.285,.34,.13],bellyMat,[.1,0,0]);
+  for(let k=0;k<4;k++){
+   const plate=ell(joint,[0,-.005+k*.125,.425],[.245-k*.012,.047,.035],bellyMat);
+   plate.rotation.x=-.08;
+  }
+  for(let side of [-1,1])for(let k=0;k<4;k++){
+   const scute=ell(joint,[side*(.285-k*.018),.035+k*.115,.12],[.07,.055,.09],k%2?scaleMat:scaleLight);
+   scute.rotation.z=side*-.22;
+  }
   neckParent=joint;
 }
 const headPivot=new THREE.Group();headPivot.position.set(0,.34,.16);neckParent.add(headPivot);
-ell(headPivot,[0,.08,.12],[.48,.37,.56],scaleMat,[.1,0,0]);
-ell(headPivot,[0,-.04,.51],[.34,.23,.55],scaleLight,[.1,0,0]);
-ell(headPivot,[0,-.17,.79],[.29,.13,.42],hide,[.12,0,0]);
+ell(headPivot,[0,.075,.08],[.46,.32,.48],scaleMat,[.08,0,0]);
+ell(headPivot,[0,-.045,.47],[.32,.19,.57],scaleLight,[.08,0,0]);
+ell(headPivot,[0,-.145,.78],[.275,.105,.39],hide,[.08,0,0]);
+// Pronounced brow ridges and cheek armour give the skull a predatory silhouette.
+for(const side of [-1,1]){
+ bone(headPivot,[side*.12,.285,.34],[side*.39,.265,.52],.095,.055,scaleMat,12);
+ ell(headPivot,[side*.33,-.015,.31],[.14,.16,.25],hide,[0,0,side*.12]);
+ // nostril rims and dark recessed nostrils
+ ell(headPivot,[side*.17,-.055,.99],[.052,.035,.042],boneMat);
+}
 const jawPivot=new THREE.Group();jawPivot.position.set(0,-.13,.38);headPivot.add(jawPivot);
 ell(jawPivot,[0,-.13,.31],[.29,.12,.47],boneMat,[.12,0,0]);
 for(let side of [-1,1]){
   ell(headPivot,[side*.36,.08,.37],[.18,.2,.32],scaleMat);
   // eye socket and slit pupil
-  ell(headPivot,[side*.31,.19,.43],[.105,.095,.13],blackMat);
-  ell(headPivot,[side*.34,.19,.48],[.063,.064,.075],goldMat);
-  ell(headPivot,[side*.35,.19,.535],[.018,.054,.025],blackMat);
-  ell(headPivot,[side*.34,.22,.56],[.018,.014,.012],mat(0xffe6b5,.1));
+  ell(headPivot,[side*.31,.17,.43],[.082,.072,.105],blackMat);
+  ell(headPivot,[side*.34,.17,.475],[.05,.052,.06],goldMat);
+  ell(headPivot,[side*.35,.17,.525],[.014,.043,.02],blackMat);
+  ell(headPivot,[side*.34,.195,.55],[.014,.011,.01],mat(0xffe6b5,.1));
   // horns swept backwards
   bone(headPivot,[side*.22,.31,-.02],[side*.34,.58,-.32],.13,.075,hornMat);
   bone(headPivot,[side*.34,.58,-.32],[side*.42,.75,-.62],.075,.002,hornMat);
@@ -110,7 +136,10 @@ const tail=[];
 let tailParent=torso;
 for(let i=0;i<9;i++){
   const joint=new THREE.Group();joint.position.set(0,i===0?1.72:0,i===0?-1.02:-.31);tailParent.add(joint);
-  const r=.34*(1-i/10);ell(joint,[0,0,-.17],[r,r*.9,.38],i%2?scaleMat:hide);
+  const r=.34*(1-i/10);
+  const segment=new THREE.Mesh(new THREE.CylinderGeometry(r*.66,r,.48,24,3),i%2?scaleMat:hide);
+  segment.rotation.x=Math.PI/2;segment.position.z=-.19;segment.castShadow=true;segment.receiveShadow=true;joint.add(segment);
+  ell(joint,[0,0,-.015],[r*.88,r*.88,.09],scaleLight);
   for(let side of [-1,1])bone(joint,[side*r*.5,.05,-.18],[side*r*.7,.17,-.32],r*.23,.002,hornMat,6);
   tail.push(joint);tailParent=joint;
 }
