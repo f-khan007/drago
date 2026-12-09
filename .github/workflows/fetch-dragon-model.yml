@@ -1,0 +1,40 @@
+name: Fetch dragon model asset
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dragon.js'
+      - '.github/workflows/fetch-dragon-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and validate the CC0 dragon GLB
+        run: |
+          curl --fail --location --retry 3 --output teal-dragon-warrior.glb https://stuffin3d.com/assets/teal-dragon-warrior.glb
+          python - <<'PY'
+          import os, struct
+          path = "teal-dragon-warrior.glb"
+          with open(path, "rb") as f:
+              magic, version, length = struct.unpack("<4sII", f.read(12))
+          if magic != b"glTF" or version != 2 or length != os.path.getsize(path):
+              raise SystemExit("Downloaded model is not a valid GLB 2.0 file")
+          if os.path.getsize(path) < 1000000:
+              raise SystemExit("Downloaded model is unexpectedly small")
+          print("Validated GLB:", os.path.getsize(path), "bytes")
+          PY
+      - name: Commit model asset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add teal-dragon-warrior.glb
+          if ! git diff --cached --quiet; then
+            git commit -m "Add CC0 rigged teal dragon GLB asset"
+            git push
+          else
+            echo "Dragon model is already up to date."
+          fi
