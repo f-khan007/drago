@@ -178,10 +178,10 @@ function mouthWorld(){headPivot.updateWorldMatrix(true,false);const p=new THREE.
 function emitFire(){
  const origin=mouthWorld();
  const aim=target.clone().sub(origin);
- // Fire must leave the mouth forward, not point at the floor. Pointer height only
- // adds a small pitch change; most aiming happens on the horizontal plane.
+ // User-requested fixed forward fire direction on the Z axis.
+ aim.z=-2;
  aim.y=THREE.MathUtils.clamp(aim.y,-.12,.16);
- if(aim.lengthSq()<1e-5)aim.set(0,0,1);
+ if(aim.lengthSq()<1e-5)aim.set(0,0,-2);
  aim.normalize();
  const up=Math.abs(aim.y)>.92?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
  const right=new THREE.Vector3().crossVectors(aim,up).normalize();
@@ -273,8 +273,10 @@ function animate(){
  // Orient the flame from the actual mouth position toward the current pointer target.
  const flameOrigin=mouthWorld();
  const flameDirection=target.clone().sub(flameOrigin);
+ // Keep the visible flame rig aligned with the same requested Z=-2 direction.
+ flameDirection.z=-2;
  flameDirection.y=THREE.MathUtils.clamp(flameDirection.y,-.12,.16);
- if(flameDirection.lengthSq()<1e-5)flameDirection.set(0,0,1);
+ if(flameDirection.lengthSq()<1e-5)flameDirection.set(0,0,-2);
  flameDirection.normalize();
  flameRig.position.copy(flameOrigin);
  flameRig.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),flameDirection);
