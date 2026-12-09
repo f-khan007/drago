@@ -140,12 +140,21 @@ const shadow=new THREE.Mesh(new THREE.CircleGeometry(1.7,48),new THREE.MeshBasic
 const motes=[];
 for(let i=0;i<34;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.012,5,5),new THREE.MeshBasicMaterial({color:0xffa05a,transparent:true,opacity:.35}));m.position.set((Math.random()-.5)*14,Math.random()*5,(Math.random()-.5)*8);scene.add(m);motes.push(m)}
 
-// Fire particles are generated locally: no model or texture download.
-const fireCanvas=document.createElement('canvas');fireCanvas.width=fireCanvas.height=128;const fctx=fireCanvas.getContext('2d');const grad=fctx.createRadialGradient(64,64,1,64,64,63);grad.addColorStop(0,'rgba(255,255,235,1)');grad.addColorStop(.18,'rgba(255,222,125,.98)');grad.addColorStop(.48,'rgba(255,100,20,.75)');grad.addColorStop(1,'rgba(120,18,0,0)');fctx.fillStyle=grad;fctx.fillRect(0,0,128,128);
+// Procedural flame texture: soft tapered plume, translucent edges and hot centre.
+const fireCanvas=document.createElement('canvas');fireCanvas.width=128;fireCanvas.height=256;
+const fctx=fireCanvas.getContext('2d');
+const plume=fctx.createRadialGradient(64,170,3,64,132,112);
+plume.addColorStop(0,'rgba(255,255,225,1)');
+plume.addColorStop(.16,'rgba(255,226,139,.98)');
+plume.addColorStop(.38,'rgba(255,119,28,.86)');
+plume.addColorStop(.7,'rgba(205,43,8,.34)');
+plume.addColorStop(1,'rgba(90,12,0,0)');
+fctx.fillStyle=plume;fctx.beginPath();fctx.moveTo(64,4);fctx.bezierCurveTo(108,62,120,142,90,220);fctx.quadraticCurveTo(64,258,38,220);fctx.bezierCurveTo(8,142,20,62,64,4);fctx.fill();
+for(let i=0;i<24;i++){const x=64+(Math.random()-.5)*42,y=28+Math.random()*180;fctx.strokeStyle=`rgba(255,190,80,${Math.random()*.12})`;fctx.lineWidth=1+Math.random()*3;fctx.beginPath();fctx.moveTo(x,y);fctx.quadraticCurveTo(x+(Math.random()-.5)*18,y-18,x+(Math.random()-.5)*10,y-42);fctx.stroke()}
 const fireTex=new THREE.CanvasTexture(fireCanvas);
-const flameMat=new THREE.SpriteMaterial({map:fireTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+const flameMat=new THREE.SpriteMaterial({map:fireTex,transparent:true,blending:THREE.NormalBlending,depthWrite:false});
 const fireParticles=[];
-for(let i=0;i<220;i++){const sprite=new THREE.Sprite(flameMat.clone());sprite.visible=false;scene.add(sprite);fireParticles.push({sprite,v:new THREE.Vector3(),life:0,max:1,size:.3})}
+for(let i=0;i<240;i++){const sprite=new THREE.Sprite(flameMat.clone());sprite.visible=false;scene.add(sprite);fireParticles.push({sprite,v:new THREE.Vector3(),life:0,max:1,size:.3,seed:Math.random()*Math.PI*2})}
 // A continuous, volumetric-looking flame tongue anchored to the mouth.
 const flameRig=new THREE.Group();scene.add(flameRig);flameRig.visible=false;
 function flameLayer(radius,height,color,opacity){
@@ -154,9 +163,9 @@ function flameLayer(radius,height,color,opacity){
  const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
  const mesh=new THREE.Mesh(geometry,material);flameRig.add(mesh);return mesh;
 }
-const flameOuter=flameLayer(.43,2.5,0xff3b08,.42);
-const flameMiddle=flameLayer(.27,2.05,0xffa21a,.62);
-const flameCore=flameLayer(.13,1.45,0xfff0a0,.8);
+const flameOuter=flameLayer(.43,2.5,0xff3b08,.16);
+const flameMiddle=flameLayer(.27,2.05,0xffa21a,.13);
+const flameCore=flameLayer(.13,1.45,0xfff0a0,.10);
 const flameBase=flameLayer(.2,.52,0xffe8a0,.72);
 const emberMat=new THREE.MeshBasicMaterial({color:0xffa34d});
 const embers=[];
@@ -186,17 +195,18 @@ function emitFire(){
  const up=Math.abs(aim.y)>.92?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
  const right=new THREE.Vector3().crossVectors(aim,up).normalize();
  const binormal=new THREE.Vector3().crossVectors(right,aim).normalize();
- // Emit a dense, narrow jet; particles spread gradually as hot gas expands.
- for(let i=0;i<12;i++){
+ // Layered turbulent jet: dense hot core with a wider, slower outer flame.
+ for(let i=0;i<5;i++){
   const p=fireParticles.find(x=>x.life<=0);if(!p)break;
-  const spread=Math.random()*.10;
+  const outer=i>2,spread=outer?.16:.055;
   p.sprite.visible=true;
-  p.sprite.position.copy(origin).addScaledVector(right,(Math.random()-.5)*.09).addScaledVector(binormal,(Math.random()-.5)*.09);
-  p.v.copy(aim).multiplyScalar(THREE.MathUtils.randFloat(7.5,10.5))
-   .addScaledVector(right,(Math.random()-.5)*spread*7)
-   .addScaledVector(binormal,(Math.random()-.5)*spread*7);
-  p.life=p.max=THREE.MathUtils.randFloat(.34,.62);
-  p.size=THREE.MathUtils.randFloat(.19,.34);
+  p.sprite.position.copy(origin).addScaledVector(right,(Math.random()-.5)*.075).addScaledVector(binormal,(Math.random()-.5)*.075);
+  p.v.copy(aim).multiplyScalar(outer?THREE.MathUtils.randFloat(6.2,8.2):THREE.MathUtils.randFloat(8.5,11.5))
+   .addScaledVector(right,(Math.random()-.5)*spread*5)
+   .addScaledVector(binormal,(Math.random()-.5)*spread*5);
+  p.life=p.max=outer?THREE.MathUtils.randFloat(.24,.42):THREE.MathUtils.randFloat(.18,.32);
+  p.size=outer?THREE.MathUtils.randFloat(.25,.42):THREE.MathUtils.randFloat(.13,.24);
+  p.seed=Math.random()*Math.PI*2;
  }
  for(let i=0;i<3;i++){
   const p=embers.find(x=>x.life<=0);if(!p)break;
@@ -210,23 +220,32 @@ function emitFire(){
 }
 function spring(pos,vel,dest,k,damping,dt){const force=dest.clone().sub(pos).multiplyScalar(k).sub(vel.clone().multiplyScalar(damping));vel.addScaledVector(force,dt);pos.addScaledVector(vel,dt)}
 function updateParticles(dt){
+ const t=clock.elapsedTime;
  for(const p of fireParticles){
   if(p.life<=0)continue;
-  p.life-=dt;p.sprite.position.addScaledVector(p.v,dt);
-  p.v.multiplyScalar(Math.exp(-1.15*dt));
-  p.v.y+=.22*dt;
-  const f=Math.max(0,p.life/p.max);
-  p.sprite.scale.set(p.size*(.7+f*.55),p.size*(1.1+f),1);
-  p.sprite.material.opacity=Math.min(.95,f*1.4);
+  p.life-=dt;
+  const age=1-Math.max(0,p.life/p.max);
+  const turbulence=Math.sin(t*19+p.seed)*.75+Math.sin(t*31+p.seed*1.7)*.28;
+  p.v.x+=turbulence*.42*dt;
+  p.v.y+=(.85+age*1.15)*dt;
+  p.v.z+=Math.cos(t*17+p.seed)*.18*dt;
+  p.v.multiplyScalar(Math.exp(-(1.4+age*1.2)*dt));
+  p.sprite.position.addScaledVector(p.v,dt);
+  const fade=Math.sin(Math.PI*Math.max(0,Math.min(1,p.life/p.max))*.5);
+  p.sprite.scale.set(p.size*(.72+age*.9),p.size*(1.35+age*1.9),1);
+  p.sprite.material.rotation=Math.atan2(p.v.y,p.v.x)-Math.PI/2;
+  p.sprite.material.opacity=Math.min(.92,fade*(age<.2?1:.78));
+  p.sprite.material.color.setRGB(1,THREE.MathUtils.lerp(.94,.19,age),THREE.MathUtils.lerp(.68,.025,age));
   if(p.life<=0)p.sprite.visible=false;
  }
  for(const p of embers){
-  if(p.life<=0)continue;p.life-=dt;p.mesh.position.addScaledVector(p.v,dt);
-  p.v.y+=1.8*dt;p.v.multiplyScalar(Math.exp(-.45*dt));
-  p.mesh.scale.setScalar(Math.max(.01,p.life));
+  if(p.life<=0)continue;
+  p.life-=dt;p.mesh.position.addScaledVector(p.v,dt);
+  p.v.y+=1.45*dt;p.v.multiplyScalar(Math.exp(-.62*dt));
+  p.mesh.scale.setScalar(Math.max(.008,p.life*.035));
   if(p.life<=0)p.mesh.visible=false;
  }
- fireLight.intensity=Math.max(0,fireLight.intensity-dt*30);
+ fireLight.intensity=Math.max(0,fireLight.intensity-dt*24);
 }
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033),time=clock.elapsedTime;
@@ -285,9 +304,9 @@ function animate(){
  // Subtle body recoil and neck tension synchronize the fire burst with wingbeats.
  torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,velocity.z*.035+(pointer.down?Math.sin(time*flapFrequency*2*Math.PI)*.018:0),.8,dt);
  flameRig.scale.set(pulse,Math.max(.02,breath)*pulse,pulse);
- flameOuter.material.opacity=.32*breath;
- flameMiddle.material.opacity=.54*breath;
- flameCore.material.opacity=.72*breath;
+ flameOuter.material.opacity=.12*breath;
+ flameMiddle.material.opacity=.11*breath;
+ flameCore.material.opacity=.08*breath;
  flameBase.material.opacity=.62*breath;
  updateParticles(dt);renderer.render(scene,camera)
 }
