@@ -190,7 +190,7 @@ function makeWing(side){
     tube(pivot,[[start.x,start.y,start.z-.045],[mid.x,mid.y,mid.z-.05],[end.x,end.y,end.z-.045]],.009,boneMat,12);
    }
   }
-  wings.push({pivot,side,phase:side>0?0:Math.PI,membrane,base:0});
+  wings.push({pivot,side,phase:side>0?0:Math.PI,base:0});
 }
 makeWing(1);makeWing(-1);
 // Back ridges and shoulder spikes.
@@ -349,5 +349,5 @@ function animate(){
  flameDirection.normalize();
  updateParticles(dt);renderer.render(scene,camera)
 }
-loading.hidden=true;animate();
+try{dragonRoot.updateMatrixWorld(true);renderer.render(scene,camera);loading.hidden=true;animate()}catch(error){console.error('DRAGO render failed:',error);loading.hidden=true;const panel=document.querySelector('#error');panel.hidden=false;panel.textContent='DRAGO could not render: '+(error?.message||'unknown error');}
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
