@@ -1,26 +1,26 @@
 # DRAGO
 
-A full-screen interactive **3D fire dragon** built with Three.js and a rigged, animated GLB creature.
+A full-screen, procedural 3D dragon built from scratch with Three.js. The creature is assembled at runtime from custom geometry—no external GLB/model file, model host, or animation download is required.
 
 ## Run locally
-Use VS Code with Live Server (recommended), or any local static web server. Open `index.html`. An internet connection is required because Three.js and the dragon GLB are loaded from CDNs.
+Open the folder in VS Code and use Live Server on `index.html`. An internet connection is required only to load the Three.js library from jsDelivr.
 
 ## Controls
-- Move your pointer or finger to guide the dragon.
-- Click or press and hold to make it breathe fire toward the pointer.
-- Use the small upper-right button to enable or disable the fire sound.
+- Move the pointer or finger to guide the dragon.
+- Click or press and hold to make it open its jaw and breathe fire toward the pointer.
+- Use the small upper-right button to enable or disable fire sound.
 
-## 3D implementation
-- Three.js WebGL renderer with physically based model materials, cinematic lighting, fog, shadows and tone mapping.
-- Rigged dragon GLB with embedded animation clips (Idle, Walk, Fly, Roar and Attack).
-- Animation crossfades between idle, movement and attack states.
-- Spring-like inertial pointer tracking, orientation steering and body banking.
-- 3D fire and ember particles emitted from the dragon's head, with dynamic fire lighting.
-- Responsive viewport and device-pixel-ratio handling.
+## Procedural creature
+- Sculpted composition from parametric meshes: torso, overlapping scale plates, segmented belly, articulated neck, horned head, eyes, jaw, limbs, claws, spines, tail and custom wing membranes.
+- Each component is generated locally in JavaScript using Three.js geometry and materials.
+- No third-party dragon model or GLB loader is used.
 
-## Model attribution
-"Fire Dragon" by vinish.dev, used under **Creative Commons Attribution 4.0 (CC BY 4.0)**.
-Source: https://vinish.dev/free-3d-models/dragons
-Model file: https://vinish-models.pages.dev/dragons/fire-dragon.glb
+## Motion and physics
+- Damped spring response for pointer following, acceleration, velocity, drag and body banking.
+- Separate spring-lag response for neck, head, jaw, wings, tail segments and limbs.
+- Travelling wave through the tail and neck for delayed follow-through.
+- Driven wing oscillator with left/right phase offset and speed-sensitive flap frequency.
+- Particle-based fire and embers with velocity, drag, gravity-like lift, lifetime and dynamic point lighting.
 
-The model is a rigged Western dragon with 68,041 triangles and embedded Idle, Walk, Fly, Roar and Attack clips. The model provider's documentation describes a working jaw, wings and named head/jaw bones.
+## Note
+This is a procedural real-time 3D creature, not a pre-rendered image. Its appearance and motion can be iteratively refined by adjusting the geometry, proportions, material detail and physics constants in `dragon.js`.
