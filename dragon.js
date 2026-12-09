@@ -172,7 +172,7 @@ canvas.addEventListener('pointerdown',e=>{pointerMove(e);pointer.down=true;start
 addEventListener('pointerup',()=>{pointer.down=false;stopSound()});
 canvas.addEventListener('pointerleave',()=>{pointer.active=false;pointer.down=false;stopSound()});
 
-function mouthWorld(){headPivot.updateWorldMatrix(true,false);const p=new THREE.Vector3(0,-.04,1.12);return headPivot.localToWorld(p)}
+function mouthWorld(){headPivot.updateWorldMatrix(true,false);const p=new THREE.Vector3(0,-.16,.88);return headPivot.localToWorld(p)}
 function emitFire(){
  const origin=mouthWorld();
  const aim=target.clone().sub(origin);
@@ -185,16 +185,16 @@ function emitFire(){
  const right=new THREE.Vector3().crossVectors(aim,up).normalize();
  const binormal=new THREE.Vector3().crossVectors(right,aim).normalize();
  // Layered turbulent jet: dense hot core with a wider, slower outer flame.
- for(let i=0;i<5;i++){
+ for(let i=0;i<7;i++){
   const p=fireParticles.find(x=>x.life<=0);if(!p)break;
-  const outer=i>2,spread=outer?.16:.055;
+  const outer=i>3,spread=outer?.18:.065;
   p.sprite.visible=true;
   p.sprite.position.copy(origin).addScaledVector(right,(Math.random()-.5)*.075).addScaledVector(binormal,(Math.random()-.5)*.075);
   p.v.copy(aim).multiplyScalar(outer?THREE.MathUtils.randFloat(6.2,8.2):THREE.MathUtils.randFloat(8.5,11.5))
    .addScaledVector(right,(Math.random()-.5)*spread*5)
    .addScaledVector(binormal,(Math.random()-.5)*spread*5);
-  p.life=p.max=outer?THREE.MathUtils.randFloat(.24,.42):THREE.MathUtils.randFloat(.18,.32);
-  p.size=outer?THREE.MathUtils.randFloat(.25,.42):THREE.MathUtils.randFloat(.13,.24);
+  p.life=p.max=outer?THREE.MathUtils.randFloat(.28,.46):THREE.MathUtils.randFloat(.22,.36);
+  p.size=outer?THREE.MathUtils.randFloat(.34,.54):THREE.MathUtils.randFloat(.19,.32);
   p.seed=Math.random()*Math.PI*2;
  }
  for(let i=0;i<3;i++){
@@ -221,7 +221,7 @@ function updateParticles(dt){
   p.v.multiplyScalar(Math.exp(-(1.4+age*1.2)*dt));
   p.sprite.position.addScaledVector(p.v,dt);
   const fade=Math.sin(Math.PI*Math.max(0,Math.min(1,p.life/p.max))*.5);
-  p.sprite.scale.set(p.size*(.72+age*.9),p.size*(1.35+age*1.9),1);
+  p.sprite.scale.set(p.size*(.88+age*1.05),p.size*(1.55+age*2.05),1);
   p.sprite.material.rotation=Math.atan2(p.v.y,p.v.x)-Math.PI/2;
   p.sprite.material.opacity=Math.min(.92,fade*(age<.2?1:.78));
   p.sprite.material.color.setRGB(1,THREE.MathUtils.lerp(.94,.19,age),THREE.MathUtils.lerp(.68,.025,age));
