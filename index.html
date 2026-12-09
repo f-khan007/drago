@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080b10">
+  <title>DRAGO — The Firebound</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="scene" id="scene">
+    <canvas id="world" aria-label="An animated dragon that follows your pointer and breathes fire"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="Drago home"><span class="sigil">✦</span> DRAGO</a>
+      <div class="status"><i></i> THE FIREBOUND <span>·</span> AWAKENED</div>
+      <button class="sound-button" id="soundToggle" type="button" aria-pressed="false">SOUND <b>OFF</b></button>
+    </header>
+    <section class="intro" aria-label="Dragon controls">
+      <p class="eyebrow">AN ANCIENT POWER STIRS</p>
+      <h1>COMMAND THE<br><em>FIREBOUND.</em></h1>
+      <p class="description">It watches your every move. Provoke the beast and witness its fury.</p>
+      <div class="hint"><span class="mouse-icon"><i></i></span><span><b>MOVE</b> to guide the dragon <span class="hint-divider">/</span> <b>CLICK</b> to unleash fire</span></div>
+    </section>
+    <div class="crosshair" id="crosshair" aria-hidden="true"><span></span></div>
+    <div class="bottom-left"><span class="line"></span> DRAGON CLASS <b>PYROCLAST</b></div>
+    <div class="bottom-right">01 <span>—</span> THE FIRST FLAME</div>
+    <div class="mobile-hint">Drag your finger to guide · Tap to breathe fire</div>
+  </main>
+  <script src="dragon.js"></script>
+</body>
+</html>
