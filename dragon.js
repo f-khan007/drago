@@ -29,7 +29,7 @@ const groundGlow=new THREE.Mesh(new THREE.CircleGeometry(5,64),new THREE.MeshBas
 groundGlow.rotation.x=-Math.PI/2;groundGlow.position.y=-.065;groundGlow.scale.set(1.7,1,1);scene.add(groundGlow);
 
 const dragonRoot=new THREE.Group();scene.add(dragonRoot);
-let dragon=null,mixer=null,actions={},currentAction=null,headNode=null,jawNode=null;
+let dragon=null,mixer=null,actions={},currentAction=null,headNode=null,jawNode=null,jawBaseX=0,jawOpen=0;
 let modelForward=new THREE.Vector3(0,0,1);
 const clock=new THREE.Clock();
 const pointer={x:0,y:0,active:false,down:false};
@@ -114,7 +114,7 @@ loader.load('https://vinish-models.pages.dev/dragons/fire-dragon.glb',gltf=>{
   const box=new THREE.Box3().setFromObject(dragon);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
   const scale=4.9/Math.max(size.x,size.y,size.z);dragon.scale.setScalar(scale);dragon.position.sub(center.multiplyScalar(scale));dragon.position.y+=1.05;
   dragonRoot.add(dragon);dragonRoot.position.set(0,1.55,0);
-  dragon.traverse(o=>{if(o.isBone){const n=o.name.toLowerCase();if(!headNode&&n.includes('head'))headNode=o;if(!jawNode&&n.includes('jaw'))jawNode=o}});
+  dragon.traverse(o=>{if(o.isBone){const n=o.name.toLowerCase();if(!headNode&&n.includes('head'))headNode=o;if(!jawNode&&n.includes('jaw'))jawNode=o}});if(jawNode)jawBaseX=jawNode.rotation.x;
   mixer=new THREE.AnimationMixer(dragon);
   const names={idle:findAnimation(['idle']),fly:findAnimation(['fly']),walk:findAnimation(['walk']),roar:findAnimation(['roar']),attack:findAnimation(['attack'])};
   for(const [key,name] of Object.entries(names)){if(name){const clip=THREE.AnimationClip.findByName(gltf.animations,name);actions[key]=mixer.clipAction(clip)}}
