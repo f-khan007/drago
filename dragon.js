@@ -12,12 +12,31 @@ const rim=new THREE.DirectionalLight(0x4d9aab,2.5);rim.position.set(5,4,-6);scen
 const fireLight=new THREE.PointLight(0xff6b22,0,6,2);scene.add(fireLight);
 const ground=new THREE.Mesh(new THREE.CircleGeometry(30,96),new THREE.MeshStandardMaterial({color:0x11191c,roughness:.94}));ground.rotation.x=-Math.PI/2;ground.position.y=-.035;ground.receiveShadow=true;scene.add(ground);
 const dragonRoot=new THREE.Group();scene.add(dragonRoot);
-let mixer=null,headBone=null,modelReady=false;const clock=new THREE.Clock();
+let mixer=null,headBone=null,modelReady=false;const clock=new THREE.Clock(),wingUniforms=[];
+function addProceduralWingMotion(material){
+ const uniforms={uWingTime:{value:0},uWingFlap:{value:.2}};wingUniforms.push(uniforms);
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.uWingTime=uniforms.uWingTime;shader.uniforms.uWingFlap=uniforms.uWingFlap;
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uWingTime;\nuniform float uWingFlap;');
+  shader.vertexShader=shader.vertexShader.replace('#include <skinning_vertex>',`#include <skinning_vertex>
+  // Procedural membrane motion for the existing, unrigged wings.
+  float wingSide=sign(position.x);
+  float wingMask=smoothstep(0.48,0.66,abs(position.x))*smoothstep(0.48,0.82,position.y)*(1.0-smoothstep(1.78,2.02,position.y));
+  vec2 wingPivot=vec2(wingSide*0.42,1.34);
+  vec2 wingDelta=transformed.xy-wingPivot;
+  float wingAngle=wingSide*(sin(uWingTime*3.15)*uWingFlap);
+  float wingCos=cos(wingAngle),wingSin=sin(wingAngle);
+  vec2 flapped=vec2(wingDelta.x*wingCos-wingDelta.y*wingSin,wingDelta.x*wingSin+wingDelta.y*wingCos);
+  transformed.xy=mix(transformed.xy,wingPivot+flapped,wingMask);
+  transformed.z+=sin(uWingTime*4.1+abs(position.x)*5.0)*wingMask*0.035;`);
+ };
+ material.customProgramCacheKey=()=> 'drago-procedural-wing-motion-v1';material.needsUpdate=true;
+}
 function fail(message){loading.hidden=true;errorPanel.hidden=false;errorPanel.textContent=message;console.error('DRAGO:',message)}
 
 new GLTFLoader().load('./teal-dragon-warrior.glb',gltf=>{
  const model=gltf.scene;
- model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false;if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material])){m.needsUpdate=true;if('envMapIntensity'in m)m.envMapIntensity=1.15}}}if(o.isBone&&o.name==='mixamorig:Head')headBone=o});
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.isSkinnedMesh){o.frustumCulled=false;const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const clone=m.clone();addProceduralWingMotion(clone);if('envMapIntensity'in clone)clone.envMapIntensity=1.15;return clone});o.material=Array.isArray(o.material)?mats:mats[0]}else if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material])){m.needsUpdate=true;if('envMapIntensity'in m)m.envMapIntensity=1.15}}}if(o.isBone&&o.name==='mixamorig:Head')headBone=o});
  const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),s=3.65/Math.max(size.y,.001);
  model.scale.setScalar(s);model.position.set(-center.x*s,-box.min.y*s,-center.z*s);dragonRoot.add(model);
  if(gltf.animations?.length){mixer=new THREE.AnimationMixer(model);const idle=gltf.animations.find(a=>a.name.toLowerCase().includes('idle'))||gltf.animations[0];mixer.clipAction(idle).reset().setLoop(THREE.LoopRepeat,Infinity).play()}
@@ -49,7 +68,7 @@ function stopSound(){if(!noise||!audio||!gain)return;gain.gain.setTargetAtTime(.
 soundButton.addEventListener('click',()=>{const on=soundButton.getAttribute('aria-pressed')!=='true';soundButton.setAttribute('aria-pressed',String(on));if(!on)stopSound()});
 
 let fireTimer=0;
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033),t=clock.elapsedTime;if(mixer)mixer.update(dt);
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033),t=clock.elapsedTime;if(mixer)mixer.update(dt);for(const u of wingUniforms){u.uWingTime.value=t;u.uWingFlap.value=pointer.down?.48:.22}
  if(modelReady){desired.copy(target).sub(dragonRoot.position);desired.y=0;desired.multiplyScalar(1.15);if(desired.length()>2.5)desired.setLength(2.5);moveVelocity.lerp(desired,1-Math.exp(-1.8*dt));dragonRoot.position.addScaledVector(moveVelocity,dt);dragonRoot.position.x=THREE.MathUtils.clamp(dragonRoot.position.x,-3.2,3.2);dragonRoot.position.z=THREE.MathUtils.clamp(dragonRoot.position.z,-2.5,2.8);const heading=Math.atan2(target.x-dragonRoot.position.x,target.z-dragonRoot.position.z);dragonRoot.rotation.y=THREE.MathUtils.damp(dragonRoot.rotation.y,heading,2.8,dt);dragonRoot.position.y=.04+Math.sin(t*1.7)*.035}
  if(pointer.down&&modelReady){fireTimer-=dt;if(fireTimer<=0){emitFire();fireTimer=.035}}else fireTimer=0;updateFire(dt,t);renderer.render(scene,camera)}
 try{renderer.render(scene,camera);animate()}catch(e){fail('3D renderer error: '+(e?.message||'unknown'))}
