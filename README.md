@@ -1,19 +1,26 @@
-# DRAGO — The Firebound
+# DRAGO
 
-A cinematic 2D dragon interaction built with vanilla HTML, CSS, and Canvas.
+A full-screen interactive **3D fire dragon** built with Three.js and a rigged, animated GLB creature.
 
 ## Run locally
-Open `index.html` in a modern browser. No build tools or dependencies are required.
+Use VS Code with Live Server (recommended), or any local static web server. Open `index.html`. An internet connection is required because Three.js and the dragon GLB are loaded from CDNs.
 
 ## Controls
-- Move your pointer (or drag on touch screens) to guide the dragon.
-- Click or tap to make it breathe fire toward the pointer.
-- Use the sound toggle to enable a small synthesized flame effect.
+- Move your pointer or finger to guide the dragon.
+- Click or press and hold to make it breathe fire toward the pointer.
+- Use the small upper-right button to enable or disable the fire sound.
 
-## Implementation
-- Canvas-based dragon illustration with layered body, wings, horns, scales, and glowing eye.
-- Smoothed pointer tracking and animated wing movement.
-- Procedural ember and fire particles.
-- Responsive layout and reduced-motion fallback.
+## 3D implementation
+- Three.js WebGL renderer with physically based model materials, cinematic lighting, fog, shadows and tone mapping.
+- Rigged dragon GLB with embedded animation clips (Idle, Walk, Fly, Roar and Attack).
+- Animation crossfades between idle, movement and attack states.
+- Spring-like inertial pointer tracking, orientation steering and body banking.
+- 3D fire and ember particles emitted from the dragon's head, with dynamic fire lighting.
+- Responsive viewport and device-pixel-ratio handling.
 
-This is the first playable visual prototype.
+## Model attribution
+"Fire Dragon" by vinish.dev, used under **Creative Commons Attribution 4.0 (CC BY 4.0)**.
+Source: https://vinish.dev/free-3d-models/dragons
+Model file: https://vinish-models.pages.dev/dragons/fire-dragon.glb
+
+The model is a rigged Western dragon with 68,041 triangles and embedded Idle, Walk, Fly, Roar and Attack clips. The model provider's documentation describes a working jaw, wings and named head/jaw bones.
