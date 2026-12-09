@@ -4,9 +4,9 @@ const canvas=document.querySelector('#world');
 const loading=document.querySelector('#loading');
 const soundButton=document.querySelector('#soundToggle');
 const scene=new THREE.Scene();
-scene.fog=new THREE.FogExp2(0x100d0b,.027);
+scene.fog=new THREE.FogExp2(0x100d0b,.018);
 const camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);
-camera.position.set(0,3.5,14.8);camera.lookAt(0,2.05,0);
+camera.position.set(0,3.25,15.8);camera.lookAt(0,2.45,0);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
@@ -46,15 +46,16 @@ for(let side of [-1,1]){
 // Long plated neck built from overlapping articulated segments.
 const neckJoints=[];
 let neckParent=torso;
+const neckBase=new THREE.Group();neckBase.position.set(0,2.22,.58);neckParent.add(neckBase);neckParent=neckBase;
 for(let i=0;i<5;i++){
-  const joint=new THREE.Group();joint.position.set(0,2.25+i*.34,.62+i*.14);neckParent.add(joint);neckJoints.push(joint);
+  const joint=new THREE.Group();joint.position.set(0,i===0?0:.31,.13);neckParent.add(joint);neckJoints.push(joint);
   ell(joint,[0,.19,.08],[.39,.46,.42],scaleMat,[.15,0,0]);
   ell(joint,[0,.14,.29],[.29,.39,.16],bellyMat,[.1,0,0]);
   for(let k=0;k<3;k++)ell(joint,[0,-.02+k*.15,.415],[.25-k*.018,.045,.035],bellyMat);
   for(let side of [-1,1])for(let k=0;k<3;k++)ell(joint,[side*(.29-k*.025),.1+k*.14,.12],[.09,.08,.12],scaleLight);
   neckParent=joint;
 }
-const headPivot=new THREE.Group();headPivot.position.set(0,.36,.18);neckParent.add(headPivot);
+const headPivot=new THREE.Group();headPivot.position.set(0,.34,.16);neckParent.add(headPivot);
 ell(headPivot,[0,.08,.12],[.48,.37,.56],scaleMat,[.1,0,0]);
 ell(headPivot,[0,-.04,.51],[.34,.23,.55],scaleLight,[.1,0,0]);
 ell(headPivot,[0,-.17,.79],[.29,.13,.42],hide,[.12,0,0]);
@@ -92,28 +93,26 @@ for(const side of [-1,1])for(const front of [false,true]){
 const tail=[];
 let tailParent=torso;
 for(let i=0;i<9;i++){
-  const joint=new THREE.Group();joint.position.set(0,-.02,-1.05-i*.24);tailParent.add(joint);
-  const r=.28*(1-i/10);ell(joint,[0,0,-.16],[r,r*.9,.36],i%2?scaleMat:hide);
+  const joint=new THREE.Group();joint.position.set(0,i===0?1.72:0,i===0?-1.02:-.31);tailParent.add(joint);
+  const r=.34*(1-i/10);ell(joint,[0,0,-.17],[r,r*.9,.38],i%2?scaleMat:hide);
   for(let side of [-1,1])bone(joint,[side*r*.5,.05,-.18],[side*r*.7,.17,-.32],r*.23,.002,hornMat,6);
   tail.push(joint);tailParent=joint;
 }
-const tailTip=new THREE.Mesh(new THREE.ConeGeometry(.12,.5,8),hornMat);tailTip.rotation.x=-Math.PI/2;tailTip.position.z=-.31;tailParent.add(tailTip);
+const tailTip=new THREE.Mesh(new THREE.ConeGeometry(.13,.58,10),hornMat);tailTip.rotation.x=-Math.PI/2;tailTip.position.z=-.34;tailParent.add(tailTip);
 
 // Wing rigs. Each membrane is a custom 3D mesh attached to a moving shoulder.
 const wings=[];
 function makeWing(side){
-  const pivot=new THREE.Group();pivot.position.set(side*.56,2.45,-.2);torso.add(pivot);pivot.scale.x=side;
-  const root=new THREE.Vector3(0,0,0),wrist=new THREE.Vector3(1.05,.18,-.72),tip=new THREE.Vector3(1.25,.1,-2.28),outer=new THREE.Vector3(2.12,-.04,-1.85),rear=new THREE.Vector3(1.82,-.12,-.72),lower=new THREE.Vector3(.78,-.1,.12);
-  // Membrane is shaped with a smooth, scalloped trailing edge.
-  const verts=[root,wrist,tip,outer,rear,lower,new THREE.Vector3(.58,-.12,-.3),new THREE.Vector3(.95,-.08,-1.02),new THREE.Vector3(1.4,-.12,-1.25),new THREE.Vector3(1.25,-.1,-.55)];
-  const indices=[0,1,7,0,7,6,1,2,8,1,8,7,2,3,8,3,4,8,4,5,9,4,9,8,5,6,9,6,7,9,7,8,9];
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts.flatMap(v=>[v.x,v.y,v.z]),3));geo.setIndex(indices);geo.computeVertexNormals();
+  const pivot=new THREE.Group();pivot.position.set(side*.58,2.42,-.12);torso.add(pivot);pivot.scale.x=side;
+  // Broad bat-like wing in the frontal XY plane, with a scalloped trailing edge.
+  const v=[[0,0,0],[.72,.38,-.02],[1.35,1.48,-.03],[2.5,1.92,-.05],[2.18,.22,-.04],[1.82,-.48,-.02],[1.35,-.18,.01],[.82,-.35,.02],[.72,.1,.02],[1.34,.58,0],[1.82,.68,-.02],[2.18,.22,-.04]];
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v.flat(),3));
+  geo.setIndex([0,1,8,1,9,8,1,2,9,2,10,9,2,3,10,3,4,10,4,5,10,5,6,10,6,7,9,7,8,9,8,9,10,8,10,6]);geo.computeVertexNormals();
   const membrane=new THREE.Mesh(geo,membraneMat);membrane.castShadow=true;membrane.receiveShadow=true;pivot.add(membrane);
-  bone(pivot,[0,0,0],[1.05,.18,-.72],.105,.075,scaleLight);
-  bone(pivot,[1.05,.18,-.72],[1.25,.1,-2.28],.075,.012,hornMat);
-  bone(pivot,[0,0,0],[2.12,-.04,-1.85],.09,.008,scaleLight);
-  bone(pivot,[0,0,0],[1.82,-.12,-.72],.075,.008,scaleLight);
-  for(let i=0;i<5;i++){const end=[1.05+i*.22,.06,-.7-i*.28];bone(pivot,[0,0,0],end,.025,.008,boneMat,7)}
+  tube(pivot,[[0,0,0],[.65,.42,0],[1.35,1.48,0],[2.5,1.92,0]],.075,scaleLight,24);
+  const fingers=[[.72,.38,-.01,1.35,-.18],[.72,.38,-.01,1.82,-.48],[.72,.38,-.01,2.18,.22],[.72,.38,-.01,2.5,1.92],[.72,.38,-.01,1.35,1.48]];
+  for(const q of fingers)bone(pivot,[q[0],q[1],q[2]],[q[3],q[4],-.015],.035,.012,boneMat,8);
+  for(let i=0;i<4;i++){const x=.85+i*.31;tube(pivot,[[.15,.08,.015],[x,.1,.02],[1.1+i*.26,.52,.015],[1.35+i*.24,.9,.005]],.012,boneMat,12)}
   wings.push({pivot,side,phase:side>0?0:Math.PI,membrane,base:0});
 }
 makeWing(1);makeWing(-1);
@@ -165,19 +164,19 @@ function animate(){
  // Translational flight: damped spring with mass, acceleration and velocity drag.
  const desired=target.clone().sub(dragonRoot.position);desired.y=0;const distance=desired.length();if(distance>0.001)desired.normalize().multiplyScalar(Math.min(3.1,distance*1.05));else desired.set(0,0,0);
  acceleration.copy(desired).sub(velocity).multiplyScalar(1.5);velocity.addScaledVector(acceleration,dt);velocity.multiplyScalar(Math.exp(-.42*dt));dragonRoot.position.addScaledVector(velocity,dt);
- dragonRoot.position.x=THREE.MathUtils.clamp(dragonRoot.position.x,-4.5,4.5);dragonRoot.position.z=THREE.MathUtils.clamp(dragonRoot.position.z,-3.2,3.8);
+ dragonRoot.position.x=THREE.MathUtils.clamp(dragonRoot.position.x,-3.8,3.8);dragonRoot.position.z=THREE.MathUtils.clamp(dragonRoot.position.z,-2.8,3.2);
  const speed=velocity.length(),face=Math.atan2(target.x-dragonRoot.position.x,target.z-dragonRoot.position.z);
  dragonRoot.rotation.y=THREE.MathUtils.damp(dragonRoot.rotation.y,face,2.1,dt);
- dragonRoot.position.y=1.35+Math.sin(time*1.7)*.09+Math.min(.22,speed*.06);
+ dragonRoot.position.y=0.12+Math.sin(time*1.7)*.045+Math.min(.12,speed*.035);
  torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-velocity.x*.045,.8,dt);
  torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,velocity.z*.035,.8,dt);
  // Spine and neck counter-steer with a damped wave; each joint has its own inertia.
- for(let i=0;i<neckJoints.length;i++){const j=neckJoints[i],w=i/neckJoints.length;j.rotation.x=THREE.MathUtils.damp(j.rotation.x,Math.sin(time*1.5-w*.8)*.035+Math.atan2(target.y-(dragonRoot.position.y+2.8),Math.max(1,distance))*.12,3.2,dt);j.rotation.y=THREE.MathUtils.damp(j.rotation.y,Math.sin(time*1.1-w)*.035,2,dt)}
+ for(let i=0;i<neckJoints.length;i++){const j=neckJoints[i],w=i/neckJoints.length;j.rotation.x=THREE.MathUtils.damp(j.rotation.x,Math.sin(time*1.5-w*.8)*.035+Math.atan2(target.y-(dragonRoot.position.y+3.2),Math.max(1,distance))*.12,3.2,dt);j.rotation.y=THREE.MathUtils.damp(j.rotation.y,Math.sin(time*1.1-w)*.035,2,dt)}
  headPivot.rotation.y=THREE.MathUtils.damp(headPivot.rotation.y,THREE.MathUtils.clamp((face-dragonRoot.rotation.y)*1.4,-.65,.65),4,dt);
- headPivot.rotation.x=THREE.MathUtils.damp(headPivot.rotation.x,THREE.MathUtils.clamp((target.y-2.2)*.16,-.3,.3),3,dt);
+ headPivot.rotation.x=THREE.MathUtils.damp(headPivot.rotation.x,THREE.MathUtils.clamp((target.y-3.2)*.12,-.3,.3),3,dt);
  jawPivot.rotation.x=THREE.MathUtils.damp(jawPivot.rotation.x,pointer.down?.42:0,8,dt);
  // Wings use a driven oscillator with spring lag and phase offset, not direct position jumps.
- const flapFrequency=1.7+Math.min(1,speed*.18);for(const w of wings){const flap=Math.sin(time*flapFrequency*2*Math.PI+w.phase);const targetAngle=pointer.down?-.12:flap*.62;w.pivot.rotation.z=THREE.MathUtils.damp(w.pivot.rotation.z,targetAngle,5.5,dt);w.pivot.rotation.x=THREE.MathUtils.damp(w.pivot.rotation.x,Math.cos(time*flapFrequency*2*Math.PI+w.phase)*.13,3,dt)}
+ const flapFrequency=1.15+Math.min(.65,speed*.12);for(const w of wings){const flap=Math.sin(time*flapFrequency*2*Math.PI+w.phase);const targetAngle=pointer.down?-.16:flap*.48;w.pivot.rotation.z=THREE.MathUtils.damp(w.pivot.rotation.z,targetAngle,5.5,dt);w.pivot.rotation.x=THREE.MathUtils.damp(w.pivot.rotation.x,Math.cos(time*flapFrequency*2*Math.PI+w.phase)*.13,3,dt)}
  // Tail joints lag the torso movement with a travelling wave.
  for(let i=0;i<tail.length;i++){const lag=i*.23;tail[i].rotation.y=THREE.MathUtils.damp(tail[i].rotation.y,Math.sin(time*2.1-lag)*(.035+i*.018)-velocity.x*.025*(i+1),3.8,dt);tail[i].rotation.x=THREE.MathUtils.damp(tail[i].rotation.x,Math.cos(time*1.6-lag)*.025,3,dt)}
  // Alternating leg flex gives the hovering beast small corrective tucks.
