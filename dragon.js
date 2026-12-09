@@ -19,9 +19,25 @@ const fireLight=new THREE.PointLight(0xff6a1a,0,7,2);scene.add(fireLight);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(35,96),new THREE.MeshStandardMaterial({color:0x17120f,roughness:.96}));floor.rotation.x=-Math.PI/2;floor.position.y=-.08;floor.receiveShadow=true;scene.add(floor);
 const dragonRoot=new THREE.Group();scene.add(dragonRoot);
 
+function makeScaleTexture(){
+ const c=document.createElement('canvas');c.width=512;c.height=512;const g=c.getContext('2d');
+ g.fillStyle='#777';g.fillRect(0,0,512,512);
+ for(let row=-1;row<18;row++)for(let col=-1;col<18;col++){
+  const x=col*30+(row%2)*15,y=row*30;
+  const r=15;
+  const grad=g.createLinearGradient(x-r,y-r,x+r,y+r);
+  grad.addColorStop(0,'#b6b6b6');grad.addColorStop(.48,'#777');grad.addColorStop(1,'#333');
+  g.fillStyle=grad;g.beginPath();g.moveTo(x-r,y-2);g.quadraticCurveTo(x-r*.75,y-r,x,y-r*.92);g.quadraticCurveTo(x+r*.75,y-r,x+r,y-2);g.quadraticCurveTo(x+r*.72,y+r*.62,x,y+r);g.quadraticCurveTo(x-r*.72,y+r*.62,x-r,y-2);g.fill();
+  g.strokeStyle='rgba(230,230,230,.42)';g.lineWidth=1.4;g.stroke();
+ }
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,2);t.colorSpace=THREE.NoColorSpace;t.anisotropy=8;return t;
+}
+const scaleTexture=makeScaleTexture();
 const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+
 const hide=mat(0x443128),scaleMat=mat(0x87654e),scaleLight=mat(0xb28b6b),bellyMat=mat(0xcbb398),bellyEdge=mat(0x826b56),membraneMat=new THREE.MeshStandardMaterial({color:0x805342,roughness:.9,side:THREE.DoubleSide}),boneMat=mat(0x4a332a),hornMat=mat(0xc0a080),clawMat=mat(0x201b18),goldMat=new THREE.MeshStandardMaterial({color:0xe3a64b,emissive:0x9b3e0a,emissiveIntensity:.6,roughness:.24}),blackMat=mat(0x110d0b,.25);
-const sphereGeo=new THREE.SphereGeometry(1,24,16);
+for(const m of [hide,scaleMat,scaleLight]){m.bumpMap=scaleTexture;m.bumpScale=.055;m.roughness=.76}
+const sphereGeo=new THREE.SphereGeometry(1,48,32);
 function ell(parent,position,scale,material,rotation=null){const m=new THREE.Mesh(sphereGeo,material);m.position.set(...position);m.scale.set(...scale);if(rotation)m.rotation.set(...rotation);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function bone(parent,a,b,r1,r2,material,radial=10){const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,delta.length(),radial),material);mesh.position.copy(start).add(end).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh}
 function tube(parent,points,r,material,segments=28){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,r,8,false),material);mesh.castShadow=true;parent.add(mesh);return mesh}
@@ -161,7 +177,12 @@ canvas.addEventListener('pointerleave',()=>{pointer.active=false;pointer.down=fa
 function mouthWorld(){headPivot.updateWorldMatrix(true,false);const p=new THREE.Vector3(0,-.04,1.12);return headPivot.localToWorld(p)}
 function emitFire(){
  const origin=mouthWorld();
- const aim=target.clone().sub(origin).normalize();
+ const aim=target.clone().sub(origin);
+ // Fire must leave the mouth forward, not point at the floor. Pointer height only
+ // adds a small pitch change; most aiming happens on the horizontal plane.
+ aim.y=THREE.MathUtils.clamp(aim.y,-.12,.16);
+ if(aim.lengthSq()<1e-5)aim.set(0,0,1);
+ aim.normalize();
  const up=Math.abs(aim.y)>.92?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
  const right=new THREE.Vector3().crossVectors(aim,up).normalize();
  const binormal=new THREE.Vector3().crossVectors(right,aim).normalize();
@@ -222,9 +243,21 @@ function animate(){
  for(let i=0;i<neckJoints.length;i++){const j=neckJoints[i],w=i/neckJoints.length;j.rotation.x=THREE.MathUtils.damp(j.rotation.x,Math.sin(time*1.5-w*.8)*.035+Math.atan2(target.y-(dragonRoot.position.y+3.2),Math.max(1,distance))*.12,3.2,dt);j.rotation.y=THREE.MathUtils.damp(j.rotation.y,Math.sin(time*1.1-w)*.035,2,dt)}
  headPivot.rotation.y=THREE.MathUtils.damp(headPivot.rotation.y,THREE.MathUtils.clamp((face-dragonRoot.rotation.y)*1.4,-.65,.65),4,dt);
  headPivot.rotation.x=THREE.MathUtils.damp(headPivot.rotation.x,THREE.MathUtils.clamp((target.y-3.2)*.12,-.3,.3),3,dt);
- jawPivot.rotation.x=THREE.MathUtils.damp(jawPivot.rotation.x,pointer.down?.42:0,8,dt);
+ jawPivot.rotation.x=THREE.MathUtils.damp(jawPivot.rotation.x,pointer.down?.58:0,8,dt);
+ // Lift the muzzle slightly during the breath so the flame exits horizontally.
+ headPivot.rotation.x=THREE.MathUtils.damp(headPivot.rotation.x,pointer.down?-.12:THREE.MathUtils.clamp((target.y-3.2)*.045,-.12,.12),3.5,dt);
  // Wings use a driven oscillator with spring lag and phase offset, not direct position jumps.
- const flapFrequency=1.15+Math.min(.65,speed*.12);for(const w of wings){const flap=Math.sin(time*flapFrequency*2*Math.PI+w.phase);const targetAngle=pointer.down?-.16:flap*.48;w.pivot.rotation.z=THREE.MathUtils.damp(w.pivot.rotation.z,targetAngle,5.5,dt);w.pivot.rotation.x=THREE.MathUtils.damp(w.pivot.rotation.x,Math.cos(time*flapFrequency*2*Math.PI+w.phase)*.13,3,dt)}
+ const flapFrequency=(pointer.down?1.65:1.05)+Math.min(.55,speed*.10);
+ for(const w of wings){
+  const phase=time*flapFrequency*2*Math.PI+w.phase;
+  const flap=Math.sin(phase);
+  // Fire-breathing is a braced, powerful wingbeat—not a frozen pose.
+  const amplitude=pointer.down?.72:.48;
+  const targetAngle=flap*amplitude+(pointer.down?-.04:0);
+  w.pivot.rotation.z=THREE.MathUtils.damp(w.pivot.rotation.z,targetAngle, pointer.down?8:5.5,dt);
+  w.pivot.rotation.x=THREE.MathUtils.damp(w.pivot.rotation.x,Math.cos(phase)*(pointer.down?.2:.13),4,dt);
+  w.pivot.rotation.y=THREE.MathUtils.damp(w.pivot.rotation.y,Math.sin(phase-.45)*(pointer.down?.12:.055),3,dt);
+ }
  // Tail joints lag the torso movement with a travelling wave.
  for(let i=0;i<tail.length;i++){const lag=i*.23;tail[i].rotation.y=THREE.MathUtils.damp(tail[i].rotation.y,Math.sin(time*2.1-lag)*(.035+i*.018)-velocity.x*.025*(i+1),3.8,dt);tail[i].rotation.x=THREE.MathUtils.damp(tail[i].rotation.x,Math.cos(time*1.6-lag)*.025,3,dt)}
  // Alternating leg flex gives the hovering beast small corrective tucks.
@@ -239,11 +272,16 @@ function animate(){
  }else{breath=Math.max(0,breath-dt*3.2);fireAccumulator=0}
  // Orient the flame from the actual mouth position toward the current pointer target.
  const flameOrigin=mouthWorld();
- const flameDirection=target.clone().sub(flameOrigin).normalize();
+ const flameDirection=target.clone().sub(flameOrigin);
+ flameDirection.y=THREE.MathUtils.clamp(flameDirection.y,-.12,.16);
+ if(flameDirection.lengthSq()<1e-5)flameDirection.set(0,0,1);
+ flameDirection.normalize();
  flameRig.position.copy(flameOrigin);
  flameRig.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),flameDirection);
  flameRig.visible=breath>.015;
  const pulse=1+Math.sin(time*31)*.055+Math.sin(time*17)*.035;
+ // Subtle body recoil and neck tension synchronize the fire burst with wingbeats.
+ torso.rotation.x+=pointer.down?Math.sin(time*flapFrequency*2*Math.PI)*.018:0;
  flameRig.scale.set(pulse,Math.max(.02,breath)*pulse,pulse);
  flameOuter.material.opacity=.32*breath;
  flameMiddle.material.opacity=.54*breath;
