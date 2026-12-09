@@ -281,7 +281,7 @@ function animate(){
  flameRig.visible=breath>.015;
  const pulse=1+Math.sin(time*31)*.055+Math.sin(time*17)*.035;
  // Subtle body recoil and neck tension synchronize the fire burst with wingbeats.
- torso.rotation.x+=pointer.down?Math.sin(time*flapFrequency*2*Math.PI)*.018:0;
+ torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,velocity.z*.035+(pointer.down?Math.sin(time*flapFrequency*2*Math.PI)*.018:0),.8,dt);
  flameRig.scale.set(pulse,Math.max(.02,breath)*pulse,pulse);
  flameOuter.material.opacity=.32*breath;
  flameMiddle.material.opacity=.54*breath;
