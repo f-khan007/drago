@@ -149,15 +149,47 @@ const tailTip=new THREE.Mesh(new THREE.ConeGeometry(.13,.58,10),hornMat);tailTip
 const wings=[];
 function makeWing(side){
   const pivot=new THREE.Group();pivot.position.set(side*.58,2.42,-.12);torso.add(pivot);pivot.scale.x=side;
-  // Broad bat-like wing in the frontal XY plane, with a scalloped trailing edge.
-  const v=[[0,0,0],[.72,.38,-.02],[1.35,1.48,-.03],[2.5,1.92,-.05],[2.18,.22,-.04],[1.82,-.48,-.02],[1.35,-.18,.01],[.82,-.35,.02],[.72,.1,.02],[1.34,.58,0],[1.82,.68,-.02],[2.18,.22,-.04]];
-  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v.flat(),3));
-  geo.setIndex([0,1,8,1,9,8,1,2,9,2,10,9,2,3,10,3,4,10,4,5,10,5,6,10,6,7,9,7,8,9,8,9,10,8,10,6]);geo.computeVertexNormals();
-  const membrane=new THREE.Mesh(geo,membraneMat);membrane.castShadow=true;membrane.receiveShadow=true;pivot.add(membrane);
-  tube(pivot,[[0,0,0],[.65,.42,0],[1.35,1.48,0],[2.5,1.92,0]],.075,scaleLight,24);
-  const fingers=[[.72,.38,-.01,1.35,-.18],[.72,.38,-.01,1.82,-.48],[.72,.38,-.01,2.18,.22],[.72,.38,-.01,2.5,1.92],[.72,.38,-.01,1.35,1.48]];
-  for(const q of fingers)bone(pivot,[q[0],q[1],q[2]],[q[3],q[4],-.015],.035,.012,boneMat,8);
-  for(let i=0;i<4;i++){const x=.85+i*.31;tube(pivot,[[.15,.08,.015],[x,.1,.02],[1.1+i*.26,.52,.015],[1.35+i*.24,.9,.005]],.012,boneMat,12)}
+  // Anatomical bat wing: curved, subdivided membrane stretched between finger rays.
+  const wrist=new THREE.Vector3(.72,.38,0);
+  const tips=[new THREE.Vector3(1.35,-.18,-.015),new THREE.Vector3(1.82,-.48,-.02),new THREE.Vector3(2.18,.22,-.025),new THREE.Vector3(2.5,1.92,-.03),new THREE.Vector3(1.35,1.48,-.02)];
+  const ribEnds=[wrist,...tips],ribPoints=[];
+  for(let r=0;r<ribEnds.length;r++){
+   const end=ribEnds[r],mid=wrist.clone().lerp(end,.56);mid.y+=r===3?.12:-.035;
+   ribPoints.push(new THREE.QuadraticBezierCurve3(wrist.clone(),mid,end.clone()).getPoints(18));
+  }
+  const membraneGroup=new THREE.Group();pivot.add(membraneGroup);
+  for(let panel=0;panel<tips.length-1;panel++){
+   const positions=[],indices=[],uSteps=18,vSteps=8;
+   for(let u=0;u<=uSteps;u++){
+    const t=u/uSteps;
+    for(let v=0;v<=vSteps;v++){
+     const across=v/vSteps,a=ribPoints[panel][u],b=ribPoints[panel+1][u],p=a.clone().lerp(b,across);
+     p.y-=Math.sin(across*Math.PI)*Math.sin(t*Math.PI*.82)*(.12+.12*t);
+     p.z-=.035+Math.sin(across*Math.PI)*.035;
+     positions.push(p.x,p.y,p.z);
+    }
+   }
+   for(let u=0;u<uSteps;u++)for(let v=0;v<vSteps;v++){
+    const q=u*(vSteps+1)+v,r=q+vSteps+1;indices.push(q,r,q+1,r,r+1,q+1);
+   }
+   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setIndex(indices);geo.computeVertexNormals();
+   const membrane=new THREE.Mesh(geo,membraneMat);membrane.castShadow=true;membrane.receiveShadow=true;membraneGroup.add(membrane);
+  }
+  // Thick leading spar, wrist joint and tapered finger bones.
+  ell(pivot,[.69,.36,.015],[.16,.15,.14],boneMat);
+  tube(pivot,[[0,0,0],[.34,.2,0],[.72,.38,0],[1.35,1.48,0],[2.5,1.92,-.03]],.095,scaleLight,32);
+  for(let r=1;r<ribEnds.length;r++){
+   tube(pivot,ribPoints[r].map(p=>[p.x,p.y,p.z]),r===3?.045:.034,boneMat,24);
+   const end=ribEnds[r];ell(pivot,[end.x,end.y,end.z],[.055,.055,.05],hornMat);
+  }
+  // Curved tension veins add structure to the wing web.
+  for(let panel=0;panel<tips.length-1;panel++){
+   const a0=ribEnds[panel],b0=ribEnds[panel+1];
+   for(let vein=1;vein<=2;vein++){
+    const t=vein/3,start=wrist.clone().lerp(a0,t*.72),end=wrist.clone().lerp(b0,t*.72),mid=start.clone().lerp(end,.5);mid.y-=.11;
+    tube(pivot,[[start.x,start.y,start.z-.045],[mid.x,mid.y,mid.z-.05],[end.x,end.y,end.z-.045]],.009,boneMat,12);
+   }
+  }
   wings.push({pivot,side,phase:side>0?0:Math.PI,membrane,base:0});
 }
 makeWing(1);makeWing(-1);
