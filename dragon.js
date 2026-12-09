@@ -68,7 +68,7 @@ function stopSound(){if(!noise||!audio||!gain)return;gain.gain.setTargetAtTime(.
 soundButton.addEventListener('click',()=>{const on=soundButton.getAttribute('aria-pressed')!=='true';soundButton.setAttribute('aria-pressed',String(on));if(!on)stopSound()});
 
 let fireTimer=0;
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033),t=clock.elapsedTime;if(mixer)mixer.update(dt);for(const u of wingUniforms){u.uWingTime.value=t;u.uWingFlap.value=pointer.down?.48:.22}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033),t=clock.elapsedTime;if(mixer)mixer.update(dt);for(const u of wingUniforms){u.uWingTime.value=t;u.uWingFlap.value=pointer.down ? 0.48 : 0.22}
  if(modelReady){desired.copy(target).sub(dragonRoot.position);desired.y=0;desired.multiplyScalar(1.15);if(desired.length()>2.5)desired.setLength(2.5);moveVelocity.lerp(desired,1-Math.exp(-1.8*dt));dragonRoot.position.addScaledVector(moveVelocity,dt);dragonRoot.position.x=THREE.MathUtils.clamp(dragonRoot.position.x,-3.2,3.2);dragonRoot.position.z=THREE.MathUtils.clamp(dragonRoot.position.z,-2.5,2.8);const heading=Math.atan2(target.x-dragonRoot.position.x,target.z-dragonRoot.position.z);dragonRoot.rotation.y=THREE.MathUtils.damp(dragonRoot.rotation.y,heading,2.8,dt);dragonRoot.position.y=.04+Math.sin(t*1.7)*.035}
  if(pointer.down&&modelReady){fireTimer-=dt;if(fireTimer<=0){emitFire();fireTimer=.035}}else fireTimer=0;updateFire(dt,t);renderer.render(scene,camera)}
 try{renderer.render(scene,camera);animate()}catch(e){fail('3D renderer error: '+(e?.message||'unknown'))}
