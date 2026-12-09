@@ -29,7 +29,7 @@ const groundGlow=new THREE.Mesh(new THREE.CircleGeometry(5,64),new THREE.MeshBas
 groundGlow.rotation.x=-Math.PI/2;groundGlow.position.y=-.065;groundGlow.scale.set(1.7,1,1);scene.add(groundGlow);
 
 const dragonRoot=new THREE.Group();scene.add(dragonRoot);
-let dragon=null,mixer=null,actions={},currentAction=null,headNode=null,jawNode=null,jawBaseX=0,jawOpen=0;
+let dragon=null,mixer=null,animationClips=[],actions={},currentAction=null,headNode=null,jawNode=null,jawBaseX=0,jawOpen=0;
 let modelForward=new THREE.Vector3(0,0,1);
 const clock=new THREE.Clock();
 const pointer={x:0,y:0,active:false,down:false};
@@ -61,7 +61,7 @@ function setAnimation(name,fade=.35){
   action.reset().play();if(currentAction)currentAction.crossFadeTo(action,fade,false);currentAction=action;
 }
 function findAnimation(names){
-  for(const clip of dragon.animations){const n=clip.name.toLowerCase();if(names.some(x=>n.includes(x)))return clip.name}
+  for(const clip of animationClips){const n=clip.name.toLowerCase();if(names.some(x=>n.includes(x)))return clip.name}
   return null;
 }
 function startFireSound(){
@@ -109,7 +109,7 @@ function breatheFire(){
 
 const loader=new GLTFLoader();
 loader.load('https://vinish-models.pages.dev/dragons/fire-dragon.glb',gltf=>{
-  dragon=gltf.scene;
+  dragon=gltf.scene;\n  animationClips=gltf.animations||[];
   dragon.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false;if(o.material){o.material.envMapIntensity=1.15}}});
   const box=new THREE.Box3().setFromObject(dragon);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());
   const scale=4.9/Math.max(size.x,size.y,size.z);dragon.scale.setScalar(scale);dragon.position.sub(center.multiplyScalar(scale));dragon.position.y+=1.05;
@@ -118,9 +118,9 @@ loader.load('https://vinish-models.pages.dev/dragons/fire-dragon.glb',gltf=>{
   mixer=new THREE.AnimationMixer(dragon);
   const names={idle:findAnimation(['idle']),fly:findAnimation(['fly']),walk:findAnimation(['walk']),roar:findAnimation(['roar']),attack:findAnimation(['attack'])};
   for(const [key,name] of Object.entries(names)){if(name){const clip=THREE.AnimationClip.findByName(gltf.animations,name);actions[key]=mixer.clipAction(clip)}}
-  if(actions.idle)setAnimation('idle',0);else if(actions.fly)setAnimation('fly',0);else if(gltf.animations.length){actions.default=mixer.clipAction(gltf.animations[0]);setAnimation('default',0)}
+  if(actions.idle)setAnimation('idle',0);else if(actions.fly)setAnimation('fly',0);else if(animationClips.length){actions.default=mixer.clipAction(animationClips[0]);setAnimation('default',0)}
   loading.hidden=true;
-},undefined,err=>{console.error('Dragon model failed to load',err);loading.hidden=true;errorBox.hidden=false});
+},event=>{if(event.total)loading.textContent='LOADING DRAGON '+Math.round(event.loaded/event.total*100)+'%';},err=>{console.error('Dragon model failed to load',err);loading.hidden=true;errorBox.hidden=false;errorBox.textContent='3D dragon could not load. Run this page with VS Code Live Server and check your internet connection.'});
 
 function updateParticles(dt){
   for(const p of fireParticles){if(p.life<=0)continue;p.life-=dt;p.sprite.position.addScaledVector(p.velocity,dt);p.velocity.multiplyScalar(Math.pow(.91,dt*60));const f=Math.max(0,p.life/p.max);const s=p.scale*(.5+f);p.sprite.scale.set(s*1.5,s*1.5,1);p.sprite.material.opacity=f;if(p.life<=0)p.sprite.visible=false}
