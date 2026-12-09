@@ -155,18 +155,7 @@ const fireTex=new THREE.CanvasTexture(fireCanvas);
 const flameMat=new THREE.SpriteMaterial({map:fireTex,transparent:true,blending:THREE.NormalBlending,depthWrite:false});
 const fireParticles=[];
 for(let i=0;i<240;i++){const sprite=new THREE.Sprite(flameMat.clone());sprite.visible=false;scene.add(sprite);fireParticles.push({sprite,v:new THREE.Vector3(),life:0,max:1,size:.3,seed:Math.random()*Math.PI*2})}
-// A continuous, volumetric-looking flame tongue anchored to the mouth.
-const flameRig=new THREE.Group();scene.add(flameRig);flameRig.visible=false;
-function flameLayer(radius,height,color,opacity){
- const geometry=new THREE.ConeGeometry(radius,height,24,1,false);
- geometry.translate(0,height*.5,0);
- const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
- const mesh=new THREE.Mesh(geometry,material);flameRig.add(mesh);return mesh;
-}
-const flameOuter=flameLayer(.43,2.5,0xff3b08,.16);
-const flameMiddle=flameLayer(.27,2.05,0xffa21a,.13);
-const flameCore=flameLayer(.13,1.45,0xfff0a0,.10);
-const flameBase=flameLayer(.2,.52,0xffe8a0,.72);
+// Fire is rendered only by emitted particles; no fake cone overlay.
 const emberMat=new THREE.MeshBasicMaterial({color:0xffa34d});
 const embers=[];
 for(let i=0;i<70;i++){const mesh=new THREE.Mesh(new THREE.SphereGeometry(.018,5,5),emberMat);mesh.visible=false;scene.add(mesh);embers.push({mesh,v:new THREE.Vector3(),life:0})}
@@ -297,17 +286,6 @@ function animate(){
  flameDirection.y=THREE.MathUtils.clamp(flameDirection.y,-.12,.16);
  if(flameDirection.lengthSq()<1e-5)flameDirection.set(0,0,-2);
  flameDirection.normalize();
- flameRig.position.copy(flameOrigin);
- flameRig.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),flameDirection);
- flameRig.visible=breath>.015;
- const pulse=1+Math.sin(time*31)*.055+Math.sin(time*17)*.035;
- // Subtle body recoil and neck tension synchronize the fire burst with wingbeats.
- torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,velocity.z*.035+(pointer.down?Math.sin(time*flapFrequency*2*Math.PI)*.018:0),.8,dt);
- flameRig.scale.set(pulse,Math.max(.02,breath)*pulse,pulse);
- flameOuter.material.opacity=.12*breath;
- flameMiddle.material.opacity=.11*breath;
- flameCore.material.opacity=.08*breath;
- flameBase.material.opacity=.62*breath;
  updateParticles(dt);renderer.render(scene,camera)
 }
 loading.hidden=true;animate();
