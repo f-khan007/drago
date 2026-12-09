@@ -130,6 +130,18 @@ const fireTex=new THREE.CanvasTexture(fireCanvas);
 const flameMat=new THREE.SpriteMaterial({map:fireTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
 const fireParticles=[];
 for(let i=0;i<220;i++){const sprite=new THREE.Sprite(flameMat.clone());sprite.visible=false;scene.add(sprite);fireParticles.push({sprite,v:new THREE.Vector3(),life:0,max:1,size:.3})}
+// A continuous, volumetric-looking flame tongue anchored to the mouth.
+const flameRig=new THREE.Group();scene.add(flameRig);flameRig.visible=false;
+function flameLayer(radius,height,color,opacity){
+ const geometry=new THREE.ConeGeometry(radius,height,24,1,false);
+ geometry.translate(0,height*.5,0);
+ const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
+ const mesh=new THREE.Mesh(geometry,material);flameRig.add(mesh);return mesh;
+}
+const flameOuter=flameLayer(.43,2.5,0xff3b08,.42);
+const flameMiddle=flameLayer(.27,2.05,0xffa21a,.62);
+const flameCore=flameLayer(.13,1.45,0xfff0a0,.8);
+const flameBase=flameLayer(.2,.52,0xffe8a0,.72);
 const emberMat=new THREE.MeshBasicMaterial({color:0xffa34d});
 const embers=[];
 for(let i=0;i<70;i++){const mesh=new THREE.Mesh(new THREE.SphereGeometry(.018,5,5),emberMat);mesh.visible=false;scene.add(mesh);embers.push({mesh,v:new THREE.Vector3(),life:0})}
@@ -148,16 +160,52 @@ canvas.addEventListener('pointerleave',()=>{pointer.active=false;pointer.down=fa
 
 function mouthWorld(){headPivot.updateWorldMatrix(true,false);const p=new THREE.Vector3(0,-.04,1.12);return headPivot.localToWorld(p)}
 function emitFire(){
- const origin=mouthWorld(),aim=target.clone().sub(origin).normalize(),right=new THREE.Vector3().crossVectors(aim,new THREE.Vector3(0,1,0)).normalize();
- for(let i=0;i<6;i++){const p=fireParticles.find(x=>x.life<=0);if(!p)break;p.sprite.visible=true;p.sprite.position.copy(origin).addScaledVector(right,(Math.random()-.5)*.13).add(new THREE.Vector3(0,(Math.random()-.5)*.12,0));p.v.copy(aim).multiplyScalar(THREE.MathUtils.randFloat(5,9)).add(new THREE.Vector3((Math.random()-.5)*.6,(Math.random()-.5)*.4,(Math.random()-.5)*.6));p.life=p.max=THREE.MathUtils.randFloat(.28,.55);p.size=THREE.MathUtils.randFloat(.2,.43)}
- for(let i=0;i<2;i++){const p=embers.find(x=>x.life<=0);if(!p)break;p.mesh.visible=true;p.mesh.position.copy(origin);p.v.copy(aim).multiplyScalar(THREE.MathUtils.randFloat(3,7)).add(new THREE.Vector3((Math.random()-.5)*1.1,Math.random()*.7,(Math.random()-.5)*1.1));p.life=THREE.MathUtils.randFloat(.45,1)}
- fireLight.position.copy(origin);fireLight.intensity=THREE.MathUtils.randFloat(8,14)
+ const origin=mouthWorld();
+ const aim=target.clone().sub(origin).normalize();
+ const up=Math.abs(aim.y)>.92?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
+ const right=new THREE.Vector3().crossVectors(aim,up).normalize();
+ const binormal=new THREE.Vector3().crossVectors(right,aim).normalize();
+ // Emit a dense, narrow jet; particles spread gradually as hot gas expands.
+ for(let i=0;i<12;i++){
+  const p=fireParticles.find(x=>x.life<=0);if(!p)break;
+  const spread=Math.random()*.10;
+  p.sprite.visible=true;
+  p.sprite.position.copy(origin).addScaledVector(right,(Math.random()-.5)*.09).addScaledVector(binormal,(Math.random()-.5)*.09);
+  p.v.copy(aim).multiplyScalar(THREE.MathUtils.randFloat(7.5,10.5))
+   .addScaledVector(right,(Math.random()-.5)*spread*7)
+   .addScaledVector(binormal,(Math.random()-.5)*spread*7);
+  p.life=p.max=THREE.MathUtils.randFloat(.34,.62);
+  p.size=THREE.MathUtils.randFloat(.19,.34);
+ }
+ for(let i=0;i<3;i++){
+  const p=embers.find(x=>x.life<=0);if(!p)break;
+  p.mesh.visible=true;p.mesh.position.copy(origin);
+  p.v.copy(aim).multiplyScalar(THREE.MathUtils.randFloat(5,8))
+   .addScaledVector(right,(Math.random()-.5)*1.4)
+   .addScaledVector(binormal,(Math.random()-.5)*1.4);
+  p.life=THREE.MathUtils.randFloat(.55,1.1);
+ }
+ fireLight.position.copy(origin);fireLight.intensity=THREE.MathUtils.randFloat(12,17);
 }
 function spring(pos,vel,dest,k,damping,dt){const force=dest.clone().sub(pos).multiplyScalar(k).sub(vel.clone().multiplyScalar(damping));vel.addScaledVector(force,dt);pos.addScaledVector(vel,dt)}
 function updateParticles(dt){
- for(const p of fireParticles){if(p.life<=0)continue;p.life-=dt;p.sprite.position.addScaledVector(p.v,dt);p.v.multiplyScalar(Math.pow(.94,dt*60));const f=Math.max(0,p.life/p.max);p.sprite.scale.setScalar(p.size*(.55+f));p.sprite.material.opacity=f;if(p.life<=0)p.sprite.visible=false}
- for(const p of embers){if(p.life<=0)continue;p.life-=dt;p.mesh.position.addScaledVector(p.v,dt);p.v.y+=1.2*dt;p.mesh.scale.setScalar(Math.max(.01,p.life));if(p.life<=0)p.mesh.visible=false}
- fireLight.intensity=Math.max(0,fireLight.intensity-dt*24)
+ for(const p of fireParticles){
+  if(p.life<=0)continue;
+  p.life-=dt;p.sprite.position.addScaledVector(p.v,dt);
+  p.v.multiplyScalar(Math.exp(-1.15*dt));
+  p.v.y+=.22*dt;
+  const f=Math.max(0,p.life/p.max);
+  p.sprite.scale.set(p.size*(.7+f*.55),p.size*(1.1+f),1);
+  p.sprite.material.opacity=Math.min(.95,f*1.4);
+  if(p.life<=0)p.sprite.visible=false;
+ }
+ for(const p of embers){
+  if(p.life<=0)continue;p.life-=dt;p.mesh.position.addScaledVector(p.v,dt);
+  p.v.y+=1.8*dt;p.v.multiplyScalar(Math.exp(-.45*dt));
+  p.mesh.scale.setScalar(Math.max(.01,p.life));
+  if(p.life<=0)p.mesh.visible=false;
+ }
+ fireLight.intensity=Math.max(0,fireLight.intensity-dt*30);
 }
 function animate(){
  requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033),time=clock.elapsedTime;
@@ -184,7 +232,23 @@ function animate(){
  torso.position.y=Math.sin(time*3)*.025;
  dragonRoot.updateMatrixWorld(true);shadow.position.x=dragonRoot.position.x;shadow.position.z=dragonRoot.position.z;shadow.material.opacity=THREE.MathUtils.clamp(.3-speed*.035,.12,.32);
  for(let i=0;i<motes.length;i++){const m=motes[i];m.position.y+=Math.sin(time+i)*.0009;if(m.position.y>5)m.position.y=.2}
- if(pointer.down){breath=Math.min(1,breath+dt*2.8);fireAccumulator-=dt;if(fireAccumulator<=0){emitFire();fireAccumulator=.026}}else{breath=Math.max(0,breath-dt*2);fireAccumulator=0}
+ if(pointer.down){
+  breath=Math.min(1,breath+dt*4.5);
+  fireAccumulator-=dt;
+  if(fireAccumulator<=0){emitFire();fireAccumulator=.035}
+ }else{breath=Math.max(0,breath-dt*3.2);fireAccumulator=0}
+ // Orient the flame from the actual mouth position toward the current pointer target.
+ const flameOrigin=mouthWorld();
+ const flameDirection=target.clone().sub(flameOrigin).normalize();
+ flameRig.position.copy(flameOrigin);
+ flameRig.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),flameDirection);
+ flameRig.visible=breath>.015;
+ const pulse=1+Math.sin(time*31)*.055+Math.sin(time*17)*.035;
+ flameRig.scale.set(pulse,Math.max(.02,breath)*pulse,pulse);
+ flameOuter.material.opacity=.32*breath;
+ flameMiddle.material.opacity=.54*breath;
+ flameCore.material.opacity=.72*breath;
+ flameBase.material.opacity=.62*breath;
  updateParticles(dt);renderer.render(scene,camera)
 }
 loading.hidden=true;animate();
